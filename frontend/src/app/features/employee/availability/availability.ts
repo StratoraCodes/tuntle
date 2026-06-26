@@ -8,7 +8,7 @@ import type {
   WeeklySchedule,
   DateOverrides,
 } from '../../../core/models/employee-availability.model';
-import { ButtonComponent } from '@common-tuntle';
+import { ButtonComponent } from '@common-components';
 
 interface DayRow {
   key: DayOfWeek;

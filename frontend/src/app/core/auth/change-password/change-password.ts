@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal, type OnInit } from '@angular/core';
 import { Router } from '@angular/router';
-import { ButtonComponent, PasswordInputComponent } from '@common-tuntle';
+import { ButtonComponent, PasswordInputComponent } from '@common-components';
 import { AuthService } from '../auth';
 
 @Component({

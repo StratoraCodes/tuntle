@@ -11,8 +11,8 @@ import {
   ConfirmationModalComponent,
   ButtonComponent,
   PasswordInputComponent,
-} from '@common-tuntle';
-import type { ColumnDef } from '@common-tuntle';
+} from '@common-components';
+import type { ColumnDef } from '@common-components';
 import { OrgAdminsService } from '../../../services/org-admins.service';
 import { OrganizationService } from '../../../services/organization.service';
 import type { OrgAdminUserResponse } from '../../../core/models/org-admin-user.model';

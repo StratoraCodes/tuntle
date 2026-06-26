@@ -7,7 +7,7 @@ import {
   EmptyStateComponent,
   ErrorAlertComponent,
   LoadingSpinnerComponent,
-} from '@common-tuntle';
+} from '@common-components';
 import { ManagerLocationsService } from './locations.service';
 import { ManagerShiftsNeededService } from './shifts-needed.service';
 import {

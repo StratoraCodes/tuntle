@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { ButtonComponent, ConfirmationModalComponent } from '@common-tuntle';
+import { ButtonComponent, ConfirmationModalComponent } from '@common-components';
 import { GenerateDummyDataService } from './generate-dummy-data.service';
 import type { HttpErrorResponse } from '@angular/common/http';
 

@@ -13,7 +13,7 @@ import {
   LoadingSpinnerComponent,
   ErrorAlertComponent,
   EmptyStateComponent,
-} from '@common-tuntle';
+} from '@common-components';
 import {
   SHIFT_BORDER_STYLES,
   SHIFT_BADGE_STYLES,

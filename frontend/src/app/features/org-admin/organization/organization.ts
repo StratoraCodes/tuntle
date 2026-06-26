@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { OrgAdminOrganizationService } from './organization.service';
 import type { Organization } from '../../../core/models/organization.model';
-import { ButtonComponent } from '@common-tuntle';
+import { ButtonComponent } from '@common-components';
 
 @Component({
   selector: 'app-org-admin-organization',

@@ -7,7 +7,7 @@ import type {
   WebAdminProfileResponse,
   UpdateWebAdminProfileBody,
 } from '../../../core/models/web-admin-profile.model';
-import type { ProfileData, UpdateProfileData } from '@common-tuntle';
+import type { ProfileData, UpdateProfileData } from '@common-components';
 import type { IProfileService } from '../../../core/utils/profile-base';
 
 /**

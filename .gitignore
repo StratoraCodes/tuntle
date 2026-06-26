@@ -1,5 +1,6 @@
 # Local developer environment config (contains AWS resource names — never commit)
 .vscode/dev.env
+.vscode/github-vars-reference.md
 
 # Logs
 logs

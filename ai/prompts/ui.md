@@ -62,7 +62,7 @@ Visual design system and frontend best-practice rules for the Tuntle shift-sched
 
 ### Buttons
 
-Always use `<app-button>` from `@common-tuntle`. Never write raw `<button class="btn ...">` for action buttons.
+Always use `<app-button>` from `@common-components`. Never write raw `<button class="btn ...">` for action buttons.
 
 ```html
 <app-button variant="primary" size="lg" [fullWidth]="true" [loading]="saving()" testId="save-btn" (clicked)="save()">
@@ -203,13 +203,13 @@ There are exactly two CSS files in this project — do not create any others:
 
 Shared components live at: `frontend/src/app/shared/components/`
 
-All shared components are re-exported from `shared/components/index.ts` and available via the `@common-tuntle` path alias:
+All shared components are re-exported from `shared/components/index.ts` and available via the `@common-components` path alias:
 
 ```typescript
-import { DataTableComponent, StatusBadgeComponent, type ColumnDef } from '@common-tuntle';
+import { DataTableComponent, StatusBadgeComponent, type ColumnDef } from '@common-components';
 ```
 
-Always use `@common-tuntle` instead of relative paths when importing shared components.
+Always use `@common-components` instead of relative paths when importing shared components.
 
 ### Rules
 

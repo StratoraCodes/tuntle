@@ -7,7 +7,7 @@ import { EmployeesService } from '../employees/employees.service';
 import type { Organization } from '../../../core/models/organization.model';
 import type { ManagerResponse } from '../../../core/models/manager.model';
 import type { EmployeeResponse } from '../../../core/models/employee.model';
-import { StatusBadgeComponent, ButtonComponent } from '@common-tuntle';
+import { StatusBadgeComponent, ButtonComponent } from '@common-components';
 
 @Component({
   selector: 'app-org-admin-dashboard',

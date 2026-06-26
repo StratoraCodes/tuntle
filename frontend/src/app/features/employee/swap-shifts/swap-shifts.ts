@@ -9,7 +9,7 @@ import {
   EmptyStateComponent,
   ConfirmationModalComponent,
   StatusBadgeComponent,
-} from '@common-tuntle';
+} from '@common-components';
 
 /** The two panels on this page. */
 type ActiveTab = 'available' | 'mine';

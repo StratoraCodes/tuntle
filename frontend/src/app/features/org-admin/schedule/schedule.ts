@@ -29,7 +29,7 @@ import {
   ScheduleFiltersComponent,
   ScheduleViewToggleComponent,
   ScheduleNavComponent,
-} from '@common-tuntle';
+} from '@common-components';
 
 @Component({
   selector: 'app-org-admin-schedule',

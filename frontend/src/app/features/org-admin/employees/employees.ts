@@ -16,7 +16,7 @@ import type {
   AssignedLocation,
   RegisterEmployeeData,
   EditEmployeeData,
-} from '@common-tuntle';
+} from '@common-components';
 import {
   CrudPageComponent,
   DataTableComponent,
@@ -29,7 +29,7 @@ import {
   EmployeeStatusModalsComponent,
   EmployeeActionsComponent,
   EmployeeCardHeaderComponent,
-} from '@common-tuntle';
+} from '@common-components';
 
 @Component({
   selector: 'app-employees',

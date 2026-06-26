@@ -8,8 +8,8 @@ import {
   CardListComponent,
   StatusBadgeComponent,
   SearchBarComponent,
-} from '@common-tuntle';
-import type { ColumnDef } from '@common-tuntle';
+} from '@common-components';
+import type { ColumnDef } from '@common-components';
 import { WebAdminEmployeesService } from '../../../services/web-admin-employees.service';
 import type { WebAdminEmployeeResponse } from '../../../core/models/web-admin-employee.model';
 

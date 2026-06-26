@@ -87,11 +87,11 @@ Blueprint location:
 
 ## Key constraints
 
-- **No raw `<button>` for actions** — always use `<app-button>` from `@common-tuntle`
+- **No raw `<button>` for actions** — always use `<app-button>` from `@common-components`
 - **No inline styles, no component CSS files** — Tailwind utility classes only
 - **No NgModules, no BehaviorSubject** — standalone components and signals everywhere
 - **No `any`** — strict TypeScript throughout
-- **All imports from shared components use `@common-tuntle`** — never relative paths
+- **All imports from shared components use `@common-components`** — never relative paths
 - **All interactive elements need `data-testid`**
 - **Every shared component root element needs `class="dt-debug"`**
 - **ESM `.js` extensions** on all backend imports

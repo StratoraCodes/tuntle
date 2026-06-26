@@ -2,14 +2,14 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DatePipe } from '@angular/common';
 import { OrgAdminLocationsService } from './locations.service';
 import type { ManagerLocation } from '../../../core/models/manager-location.model';
-import type { ColumnDef } from '@common-tuntle';
+import type { ColumnDef } from '@common-components';
 import {
   CrudPageComponent,
   DataTableComponent,
   CardListComponent,
   DeleteModalComponent,
   ButtonComponent,
-} from '@common-tuntle';
+} from '@common-components';
 
 @Component({
   selector: 'app-org-admin-locations',

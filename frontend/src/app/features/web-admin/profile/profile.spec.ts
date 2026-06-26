@@ -3,7 +3,7 @@ import { of, throwError, Subject } from 'rxjs';
 import { WebAdminProfileComponent } from './profile';
 import { WebAdminProfileService } from './profile.service';
 import { APP_TEST_PROVIDERS } from '../../../../test-setup';
-import type { ProfileData } from '@common-tuntle';
+import type { ProfileData } from '@common-components';
 
 /** Minimal ProfileData object matching what the service maps from the backend response. */
 const mockProfileData: ProfileData = {

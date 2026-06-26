@@ -5,7 +5,7 @@ import { ManagerEmployeesService } from './employees.service';
 import { EmployeeCrudBaseComponent } from '../../../core/utils/employee-crud-base';
 import type { EmployeeResponse } from '../../../core/models/employee.model';
 import type { Observable } from 'rxjs';
-import type { ColumnDef, RegisterEmployeeData, EditEmployeeData } from '@common-tuntle';
+import type { ColumnDef, RegisterEmployeeData, EditEmployeeData } from '@common-components';
 import {
   CrudPageComponent,
   DataTableComponent,
@@ -16,7 +16,7 @@ import {
   EmployeeStatusModalsComponent,
   EmployeeActionsComponent,
   EmployeeCardHeaderComponent,
-} from '@common-tuntle';
+} from '@common-components';
 
 @Component({
   selector: 'app-manager-employees',

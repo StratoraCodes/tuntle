@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { ManagerProfileService } from './profile.service';
 import { ProfileComponentBase } from '../../../core/utils/profile-base';
-import { ProfilePageComponent } from '@common-tuntle';
+import { ProfilePageComponent } from '@common-components';
 
 @Component({
   selector: 'app-manager-profile',

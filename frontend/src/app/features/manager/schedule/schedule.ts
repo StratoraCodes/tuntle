@@ -32,7 +32,7 @@ import {
   ScheduleFiltersComponent,
   ScheduleViewToggleComponent,
   ScheduleNavComponent,
-} from '@common-tuntle';
+} from '@common-components';
 
 export type ViewMode = 'day' | 'week' | 'month' | 'availability' | 'fill-shift';
 

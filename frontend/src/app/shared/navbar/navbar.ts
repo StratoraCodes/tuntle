@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
-import { ButtonComponent, ConfirmationModalComponent } from '@common-tuntle';
+import { ButtonComponent, ConfirmationModalComponent } from '@common-components';
 import { AuthService } from '../../core/auth/auth';
 import { ImpersonationService } from '../../core/services/impersonation.service';
 import { ImpersonationBannerComponent } from '../components/impersonation-banner/impersonation-banner';

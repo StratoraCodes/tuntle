@@ -13,7 +13,7 @@ import type {
   AssignedLocation,
   RegisterEmployeeData,
   EditEmployeeData,
-} from '@common-tuntle';
+} from '@common-components';
 import {
   CrudPageComponent,
   DataTableComponent,
@@ -25,7 +25,7 @@ import {
   EditEmployeeModalComponent,
   EmployeeStatusModalsComponent,
   EmployeeActionsComponent,
-} from '@common-tuntle';
+} from '@common-components';
 import type { Observable } from 'rxjs';
 
 @Component({

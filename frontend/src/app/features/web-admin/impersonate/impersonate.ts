@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal, computed } from '@angular/core';
 import { Router } from '@angular/router';
-import { ButtonComponent } from '@common-tuntle';
+import { ButtonComponent } from '@common-components';
 import { ImpersonationService } from '../../../core/services/impersonation.service';
 import { ImpersonateService } from './impersonate.service';
 import { OrganizationService } from '../../../services/organization.service';

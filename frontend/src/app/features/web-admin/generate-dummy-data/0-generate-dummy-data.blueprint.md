@@ -127,7 +127,7 @@ The month is 1-indexed (January = 1, December = 12). The valid range is [current
 
 - Standalone component with `ChangeDetectionStrategy.OnPush`.
 - All state managed with Angular signals — no `BehaviorSubject`.
-- `<app-button>` and `<app-confirmation-modal>` imported from `@common-tuntle`.
+- `<app-button>` and `<app-confirmation-modal>` imported from `@common-components`.
 - Tailwind utility classes only — no CSS files, no inline styles.
 - `data-testid` attributes on all interactive elements and feedback regions.
 - No `any` — strict TypeScript throughout.

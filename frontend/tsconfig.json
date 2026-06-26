@@ -16,7 +16,7 @@
     "module": "preserve",
     "baseUrl": ".",
     "paths": {
-      "@common-tuntle": ["src/app/shared/components/index.ts"]
+      "@common-components": ["src/app/shared/components/index.ts"]
     }
   },
   "angularCompilerOptions": {

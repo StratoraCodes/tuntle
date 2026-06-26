@@ -4,7 +4,7 @@ import {
   EmptyStateComponent,
   ErrorAlertComponent,
   LoadingSpinnerComponent,
-} from '@common-tuntle';
+} from '@common-components';
 import { AuthService } from '../../core/auth/auth';
 import { ImpersonationService } from '../../core/services/impersonation.service';
 import type { PublicNotification } from '../../core/models/notification.model';

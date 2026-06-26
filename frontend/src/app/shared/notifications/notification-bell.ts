@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { NotificationsService } from './notifications.service';
-import { ButtonComponent } from '@common-tuntle';
+import { ButtonComponent } from '@common-components';
 import type { UserRole } from '../../core/auth/user-role.model';
 import type { PublicNotification } from '../../core/models/notification.model';
 

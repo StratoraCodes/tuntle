@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ProfileService } from './profile.service';
 import type { OrgAdminProfileResponse } from '../../../core/models/org-admin-profile.model';
-import { ButtonComponent } from '@common-tuntle';
+import { ButtonComponent } from '@common-components';
 
 @Component({
   selector: 'app-org-admin-profile',

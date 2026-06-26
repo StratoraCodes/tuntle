@@ -1,7 +1,7 @@
 import { inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import type { Observable } from 'rxjs';
-import type { ProfileData, UpdateProfileData } from '@common-tuntle';
+import type { ProfileData, UpdateProfileData } from '@common-components';
 
 export interface IProfileService {
   get(): Observable<ProfileData>;

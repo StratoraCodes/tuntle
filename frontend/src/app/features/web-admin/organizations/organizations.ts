@@ -7,8 +7,8 @@ import {
   CardListComponent,
   ConfirmationModalComponent,
   ButtonComponent,
-} from '@common-tuntle';
-import type { ColumnDef } from '@common-tuntle';
+} from '@common-components';
+import type { ColumnDef } from '@common-components';
 import { OrganizationService } from '../../../services/organization.service';
 import type { Organization } from '../../../core/models/organization.model';
 

@@ -32,7 +32,7 @@ This plan:
 | Terraform / Kubernetes | **None present.** |
 | CI/CD | GitHub Actions: `ci.yml` (push→main: frontend tests, backend tests, CodeQL, Checkov+cfn-lint), `cd.yml` (push→dev/qa, OIDC deploy to AWS), `foundation.yaml` (manual, one-time per-env stack), `sonarcloud.yml` (push→main) |
 | E2E | `robot/` — Python/Robot Framework, has its own `requirements.txt` and per-environment `.env*` files (only `.env.example` and `env.robot` are tracked; real `.env*` files are gitignored) |
-| Shared frontend lib | `@common-tuntle` is a **TypeScript path alias** (`frontend/tsconfig.json` → `src/app/shared/components/index.ts`), not a separate published package — so this is effectively a 2-project setup, not an npm-workspaces monorepo. No special monorepo tooling (Nx/Turborepo/Lerna) is present. |
+| Shared frontend lib | `@common-components` is a **TypeScript path alias** (`frontend/tsconfig.json` → `src/app/shared/components/index.ts`), not a separate published package — so this is effectively a 2-project setup, not an npm-workspaces monorepo. No special monorepo tooling (Nx/Turborepo/Lerna) is present. |
 
 ### 2.2 Existing security tooling (don't duplicate — integrate around it)
 
