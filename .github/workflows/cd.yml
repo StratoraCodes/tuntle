@@ -235,7 +235,7 @@ jobs:
         id: foundation
         run: |
           OUTPUTS=$(aws cloudformation describe-stacks \
-            --stack-name daltime-foundation-${BRANCH} \
+            --stack-name ${{ vars.PROJECT_NAME }}-foundation-${BRANCH} \
             --region us-east-1 \
             --query "Stacks[0].Outputs" \
             --output json)
@@ -249,7 +249,7 @@ jobs:
           echo "cognito_domain=$(get CognitoDomain)"        >> "$GITHUB_OUTPUT"
           echo "cognito_region=$(get CognitoRegion)"        >> "$GITHUB_OUTPUT"
 
-          echo "✓ Foundation outputs resolved for daltime-foundation-${BRANCH}"
+          echo "✓ Foundation outputs resolved for ${{ vars.PROJECT_NAME }}-foundation-${BRANCH}"
 
       - name: Deploy SAM stack
         run: |

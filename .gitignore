@@ -1,3 +1,6 @@
+# Local developer environment config (contains AWS resource names — never commit)
+.vscode/dev.env
+
 # Logs
 logs
 *.log

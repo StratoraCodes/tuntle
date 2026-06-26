@@ -7,8 +7,8 @@
 #   vars.AWS_REGION          — e.g. us-east-1
 #   vars.CUSTOM_DOMAIN       — e.g. dev.tuntle.com
 #   vars.ACM_CERTIFICATE_ARN — ACM cert ARN in us-east-1
-#   vars.FRONTEND_BUCKET_NAME — e.g. daltime-frontend-dev
-#   vars.COGNITO_DOMAIN_PREFIX — e.g. daltime-dev
+#   vars.FRONTEND_BUCKET_NAME — e.g. tuntle-frontend-dev
+#   vars.COGNITO_DOMAIN_PREFIX — e.g. tuntle-dev
 #   secrets.AWS_ROLE_ARN     — OIDC role ARN for this environment
 name: Deploy Foundation
 
@@ -57,7 +57,7 @@ jobs:
         run: |
           aws cloudformation deploy \
             --template-file infra/foundation.yaml \
-            --stack-name daltime-foundation-${{ inputs.environment }} \
+            --stack-name ${{ vars.PROJECT_NAME }}-foundation-${{ inputs.environment }} \
             --capabilities CAPABILITY_NAMED_IAM \
             --no-fail-on-empty-changeset \
             --region us-east-1 \
@@ -74,7 +74,7 @@ jobs:
       - name: Show stack outputs
         run: |
           aws cloudformation describe-stacks \
-            --stack-name daltime-foundation-${{ inputs.environment }} \
+            --stack-name ${{ vars.PROJECT_NAME }}-foundation-${{ inputs.environment }} \
             --region us-east-1 \
             --query "Stacks[0].Outputs" \
             --output table
