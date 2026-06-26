@@ -1,0 +1,2112 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Tuntle Scheduling Application Backend
+
+Parameters:
+  AllowedOrigins:
+    Type: CommaDelimitedList
+    Default: 'http://localhost:4200'
+    Description: 'Comma-separated frontend origins for CORS'
+  CognitoUserPoolId:
+    Type: String
+    Default: 'us-east-1_LVp3uUQ5l'
+  CognitoClientId:
+    Type: String
+    Default: '1vvrr1dvepebrkl1v246pbijju'
+  LambdaArchitecture:
+    Type: String
+    Default: arm64
+    AllowedValues:
+      - arm64
+      - x86_64
+
+Globals:
+  Function:
+    Timeout: 30
+    Runtime: nodejs24.x
+    Architectures:
+      - !Ref LambdaArchitecture
+    Environment:
+      Variables:
+        NODE_ENV: development
+        ALLOWED_ORIGINS: !Join [',', !Ref AllowedOrigins]
+        TABLE_NAME: !Ref TuntleTable
+
+Resources:
+  # Access log group for the HTTP API (API Gateway V2).
+  # API Gateway V2 does not use the account-level CloudWatch role (that's V1 only).
+  # Instead, we grant the delivery.logs service principal write access via a
+  # resource-based policy directly on the log group.
+  ApiAccessLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/apigateway/${AWS::StackName}/access-logs'
+      RetentionInDays: 1
+
+  ApiAccessLogGroupPolicy:
+    Type: AWS::Logs::ResourcePolicy
+    Properties:
+      PolicyName: !Sub '${AWS::StackName}-apigw-access-log-policy'
+      PolicyDocument: !Sub |
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Sid": "AllowApiGatewayV2Logging",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "delivery.logs.amazonaws.com"
+              },
+              "Action": [
+                "logs:CreateLogStream",
+                "logs:PutLogEvents"
+              ],
+              "Resource": "${ApiAccessLogGroup.Arn}:*",
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceAccount": "${AWS::AccountId}"
+                }
+              }
+            }
+          ]
+        }
+
+  OrgAdminsFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-OrgAdminsFunction'
+      RetentionInDays: 1
+
+  EmployeesFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-EmployeesFunction'
+      RetentionInDays: 1
+
+  ProfileFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-ProfileFunction'
+      RetentionInDays: 1
+
+  ManagersFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-ManagersFunction'
+      RetentionInDays: 1
+
+  ManagerProfileFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-ManagerProfileFunction'
+      RetentionInDays: 1
+
+  ManagerProfileFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: ManagerProfileFunctionLogGroup
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-ManagerProfileFunction'
+      LoggingConfig:
+        LogGroup: !Sub '/aws/lambda/${AWS::StackName}-ManagerProfileFunction'
+      CodeUri: ../backend
+      Handler: src/functions/manager/profile/handler.handler
+      Events:
+        GetManagerProfile:
+          Type: HttpApi
+          Properties:
+            Path: /manager/profile
+            Method: GET
+            ApiId: !Ref TuntleHttpApi
+        UpdateManagerProfile:
+          Type: HttpApi
+          Properties:
+            Path: /manager/profile
+            Method: PUT
+            ApiId: !Ref TuntleHttpApi
+        OptionsManagerProfile:
+          Type: HttpApi
+          Properties:
+            Path: /manager/profile
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+      Environment:
+        Variables:
+          USER_POOL_ID: !Ref CognitoUserPoolId
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TuntleTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - cognito-idp:AdminGetUser
+              Resource: !Sub 'arn:aws:cognito-idp:${AWS::Region}:${AWS::AccountId}:userpool/${CognitoUserPoolId}'
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/functions/manager/profile/handler.ts
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        Target: 'es2022'
+        Sourcemap: true
+        External:
+          - '@aws-sdk/*'
+
+  ManagerLocationsFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-ManagerLocationsFunction'
+      RetentionInDays: 1
+
+  ManagerLocationsFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: ManagerLocationsFunctionLogGroup
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-ManagerLocationsFunction'
+      LoggingConfig:
+        LogGroup: !Sub '/aws/lambda/${AWS::StackName}-ManagerLocationsFunction'
+      CodeUri: ../backend
+      Handler: src/functions/manager/locations/handler.handler
+      Events:
+        ListManagerLocations:
+          Type: HttpApi
+          Properties:
+            Path: /manager/locations
+            Method: GET
+            ApiId: !Ref TuntleHttpApi
+        OptionsManagerLocations:
+          Type: HttpApi
+          Properties:
+            Path: /manager/locations
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TuntleTable
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/functions/manager/locations/handler.ts
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        Target: 'es2022'
+        Sourcemap: true
+        External:
+          - '@aws-sdk/*'
+
+  ManagerShiftsNeededFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-ManagerShiftsNeededFunction'
+      RetentionInDays: 1
+
+  ManagerShiftsNeededFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: ManagerShiftsNeededFunctionLogGroup
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-ManagerShiftsNeededFunction'
+      LoggingConfig:
+        LogGroup: !Sub '/aws/lambda/${AWS::StackName}-ManagerShiftsNeededFunction'
+      CodeUri: ../backend
+      Handler: src/functions/manager/shifts-needed/handler.handler
+      Events:
+        ListManagerShiftsNeeded:
+          Type: HttpApi
+          Properties:
+            Path: /manager/shifts-needed
+            Method: GET
+            ApiId: !Ref TuntleHttpApi
+        CreateManagerShiftNeeded:
+          Type: HttpApi
+          Properties:
+            Path: /manager/shifts-needed
+            Method: POST
+            ApiId: !Ref TuntleHttpApi
+        UpdateManagerShiftNeeded:
+          Type: HttpApi
+          Properties:
+            Path: /manager/shifts-needed/{shiftId}
+            Method: PUT
+            ApiId: !Ref TuntleHttpApi
+        DeleteManagerShiftNeeded:
+          Type: HttpApi
+          Properties:
+            Path: /manager/shifts-needed/{shiftId}
+            Method: DELETE
+            ApiId: !Ref TuntleHttpApi
+        OptionsManagerShiftsNeeded:
+          Type: HttpApi
+          Properties:
+            Path: /manager/shifts-needed
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+        OptionsManagerShiftNeededById:
+          Type: HttpApi
+          Properties:
+            Path: /manager/shifts-needed/{shiftId}
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TuntleTable
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/functions/manager/shifts-needed/handler.ts
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        Target: 'es2022'
+        Sourcemap: true
+        External:
+          - '@aws-sdk/*'
+
+  ManagerShiftsFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-ManagerShiftsFunction'
+      RetentionInDays: 1
+
+  ManagerShiftsFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: ManagerShiftsFunctionLogGroup
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-ManagerShiftsFunction'
+      LoggingConfig:
+        LogGroup: !Sub '/aws/lambda/${AWS::StackName}-ManagerShiftsFunction'
+      CodeUri: ../backend
+      Handler: src/functions/manager/shifts/handler.handler
+      Events:
+        ListManagerShifts:
+          Type: HttpApi
+          Properties:
+            Path: /manager/shifts
+            Method: GET
+            ApiId: !Ref TuntleHttpApi
+        CreateManagerShift:
+          Type: HttpApi
+          Properties:
+            Path: /manager/shifts
+            Method: POST
+            ApiId: !Ref TuntleHttpApi
+        UpdateManagerShift:
+          Type: HttpApi
+          Properties:
+            Path: /manager/shifts/{shiftId}
+            Method: PUT
+            ApiId: !Ref TuntleHttpApi
+        DeleteManagerShift:
+          Type: HttpApi
+          Properties:
+            Path: /manager/shifts/{shiftId}
+            Method: DELETE
+            ApiId: !Ref TuntleHttpApi
+        OptionsManagerShifts:
+          Type: HttpApi
+          Properties:
+            Path: /manager/shifts
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+        OptionsManagerShiftById:
+          Type: HttpApi
+          Properties:
+            Path: /manager/shifts/{shiftId}
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TuntleTable
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/functions/manager/shifts/handler.ts
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        Target: 'es2022'
+        Sourcemap: true
+        External:
+          - '@aws-sdk/*'
+
+  ManagerScheduleFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-ManagerScheduleFunction'
+      RetentionInDays: 1
+
+  ManagerScheduleFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: ManagerScheduleFunctionLogGroup
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-ManagerScheduleFunction'
+      LoggingConfig:
+        LogGroup: !Sub '/aws/lambda/${AWS::StackName}-ManagerScheduleFunction'
+      CodeUri: ../backend
+      Handler: src/functions/manager/schedule/handler.handler
+      Events:
+        GenerateDraftSchedule:
+          Type: HttpApi
+          Properties:
+            Path: /manager/schedule/generate
+            Method: POST
+            ApiId: !Ref TuntleHttpApi
+        PublishSchedule:
+          Type: HttpApi
+          Properties:
+            Path: /manager/schedule/publish
+            Method: POST
+            ApiId: !Ref TuntleHttpApi
+        GetDraftSummary:
+          Type: HttpApi
+          Properties:
+            Path: /manager/schedule/drafts
+            Method: GET
+            ApiId: !Ref TuntleHttpApi
+        GetScheduleMeta:
+          Type: HttpApi
+          Properties:
+            Path: /manager/schedule/meta
+            Method: GET
+            ApiId: !Ref TuntleHttpApi
+        OptionsManagerSchedule:
+          Type: HttpApi
+          Properties:
+            Path: /manager/schedule/{proxy+}
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TuntleTable
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/functions/manager/schedule/handler.ts
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        Target: 'es2022'
+        Sourcemap: true
+        External:
+          - '@aws-sdk/*'
+
+  ManagerEmployeesFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-ManagerEmployeesFunction'
+      RetentionInDays: 1
+
+  OrganizationsFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-OrganizationsFunction'
+      RetentionInDays: 1
+
+  WebAdminEmployeesFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-WebAdminEmployeesFunction'
+      RetentionInDays: 1
+
+  WebAdminProfileFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-WebAdminProfileFunction'
+      RetentionInDays: 1
+
+  WebAdminGenerateDummyDataFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-WebAdminGenerateDummyDataFunction'
+      RetentionInDays: 1
+
+  TuntleHttpApi:
+    Type: AWS::Serverless::HttpApi
+    DependsOn: ApiAccessLogGroupPolicy
+    Properties:
+      StageName: $default
+      AccessLogSettings:
+        DestinationArn: !GetAtt ApiAccessLogGroup.Arn
+        Format: >-
+          {"requestId":"$context.requestId","ip":"$context.identity.sourceIp",
+          "method":"$context.httpMethod","path":"$context.path",
+          "status":"$context.status","protocol":"$context.protocol",
+          "responseLength":"$context.responseLength",
+          "integrationError":"$context.integrationErrorMessage",
+          "error":"$context.error.message",
+          "integrationStatus":"$context.integration.integrationStatus"}
+      Auth:
+        DefaultAuthorizer: CognitoJwtAuthorizer
+        Authorizers:
+          CognitoJwtAuthorizer:
+            JwtConfiguration:
+              issuer: !Sub 'https://cognito-idp.${AWS::Region}.amazonaws.com/${CognitoUserPoolId}'
+              audience:
+                - !Ref CognitoClientId
+            IdentitySource: '$request.header.Authorization'
+      CorsConfiguration:
+        AllowOrigins: !Ref AllowedOrigins
+        AllowHeaders:
+          - Content-Type
+          - Authorization
+        AllowMethods:
+          - GET
+          - POST
+          - PUT
+          - PATCH
+          - DELETE
+          - OPTIONS
+        MaxAge: 300
+
+  TuntleTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub 'daltime-${AWS::StackName}'
+      BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+        - AttributeName: GSI1PK
+          AttributeType: S
+        - AttributeName: GSI1SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: GSI1
+          KeySchema:
+            - AttributeName: GSI1PK
+              KeyType: HASH
+            - AttributeName: GSI1SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  OrgAdminsFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: OrgAdminsFunctionLogGroup
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-OrgAdminsFunction'
+      LoggingConfig:
+        LogGroup: !Sub '/aws/lambda/${AWS::StackName}-OrgAdminsFunction'
+      CodeUri: ../backend
+      Handler: src/functions/web-admin/org-admins/handler.handler
+      Events:
+        ListOrgAdmins:
+          Type: HttpApi
+          Properties:
+            Path: /web-admin/organizations/{orgId}/org-admins
+            Method: GET
+            ApiId: !Ref TuntleHttpApi
+        CreateOrgAdmin:
+          Type: HttpApi
+          Properties:
+            Path: /web-admin/organizations/{orgId}/org-admins
+            Method: POST
+            ApiId: !Ref TuntleHttpApi
+        DisableOrgAdmin:
+          Type: HttpApi
+          Properties:
+            Path: /web-admin/organizations/{orgId}/org-admins/{userId}
+            Method: DELETE
+            ApiId: !Ref TuntleHttpApi
+        EnableOrgAdmin:
+          Type: HttpApi
+          Properties:
+            Path: /web-admin/organizations/{orgId}/org-admins/{userId}
+            Method: PATCH
+            ApiId: !Ref TuntleHttpApi
+        OptionsOrgAdmins:
+          Type: HttpApi
+          Properties:
+            Path: /web-admin/organizations/{orgId}/org-admins
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+        OptionsOrgAdminById:
+          Type: HttpApi
+          Properties:
+            Path: /web-admin/organizations/{orgId}/org-admins/{userId}
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+      Environment:
+        Variables:
+          USER_POOL_ID: !Ref CognitoUserPoolId
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TuntleTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - cognito-idp:AdminCreateUser
+                - cognito-idp:AdminAddUserToGroup
+                - cognito-idp:AdminDisableUser
+                - cognito-idp:AdminEnableUser
+                - cognito-idp:AdminGetUser
+              Resource: !Sub 'arn:aws:cognito-idp:${AWS::Region}:${AWS::AccountId}:userpool/${CognitoUserPoolId}'
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/functions/web-admin/org-admins/handler.ts
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        Target: 'es2022'
+        Sourcemap: true
+        External:
+          - '@aws-sdk/*'
+
+  ManagersFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: ManagersFunctionLogGroup
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-ManagersFunction'
+      LoggingConfig:
+        LogGroup: !Sub '/aws/lambda/${AWS::StackName}-ManagersFunction'
+      CodeUri: ../backend
+      Handler: src/functions/org-admin/managers/handler.handler
+      Events:
+        ListManagers:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/managers
+            Method: GET
+            ApiId: !Ref TuntleHttpApi
+        CreateManager:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/managers
+            Method: POST
+            ApiId: !Ref TuntleHttpApi
+        UpdateManager:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/managers/{managerId}
+            Method: PUT
+            ApiId: !Ref TuntleHttpApi
+        DisableManager:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/managers/{managerId}
+            Method: DELETE
+            ApiId: !Ref TuntleHttpApi
+        EnableManager:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/managers/{managerId}
+            Method: PATCH
+            ApiId: !Ref TuntleHttpApi
+        OptionsManagers:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/managers
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+        OptionsManagerById:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/managers/{managerId}
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+      Environment:
+        Variables:
+          USER_POOL_ID: !Ref CognitoUserPoolId
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TuntleTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - cognito-idp:AdminCreateUser
+                - cognito-idp:AdminAddUserToGroup
+                - cognito-idp:AdminDisableUser
+                - cognito-idp:AdminEnableUser
+                - cognito-idp:AdminGetUser
+              Resource: !Sub 'arn:aws:cognito-idp:${AWS::Region}:${AWS::AccountId}:userpool/${CognitoUserPoolId}'
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/functions/org-admin/managers/handler.ts
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        Target: 'es2022'
+        Sourcemap: true
+        External:
+          - '@aws-sdk/*'
+
+  OrgAdminLocationsFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-OrgAdminLocationsFunction'
+      RetentionInDays: 1
+
+  OrgAdminLocationsFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: OrgAdminLocationsFunctionLogGroup
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-OrgAdminLocationsFunction'
+      LoggingConfig:
+        LogGroup: !Sub '/aws/lambda/${AWS::StackName}-OrgAdminLocationsFunction'
+      CodeUri: ../backend
+      Handler: src/functions/org-admin/locations/handler.handler
+      Events:
+        ListOrgAdminLocations:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/locations
+            Method: GET
+            ApiId: !Ref TuntleHttpApi
+        CreateOrgAdminLocation:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/locations
+            Method: POST
+            ApiId: !Ref TuntleHttpApi
+        UpdateOrgAdminLocation:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/locations/{locationId}
+            Method: PUT
+            ApiId: !Ref TuntleHttpApi
+        DeleteOrgAdminLocation:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/locations/{locationId}
+            Method: DELETE
+            ApiId: !Ref TuntleHttpApi
+        OptionsOrgAdminLocations:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/locations
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+        OptionsOrgAdminLocationById:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/locations/{locationId}
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TuntleTable
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/functions/org-admin/locations/handler.ts
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        Target: 'es2022'
+        Sourcemap: true
+        External:
+          - '@aws-sdk/*'
+
+  OrganizationsFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: OrganizationsFunctionLogGroup
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-OrganizationsFunction'
+      LoggingConfig:
+        LogGroup: !Sub '/aws/lambda/${AWS::StackName}-OrganizationsFunction'
+      CodeUri: ../backend
+      Handler: src/functions/web-admin/organizations/handler.handler
+      Events:
+        ListOrganizations:
+          Type: HttpApi
+          Properties:
+            Path: /organizations
+            Method: GET
+            ApiId: !Ref TuntleHttpApi
+        CreateOrganization:
+          Type: HttpApi
+          Properties:
+            Path: /organizations
+            Method: POST
+            ApiId: !Ref TuntleHttpApi
+        GetOrganization:
+          Type: HttpApi
+          Properties:
+            Path: /organizations/{orgId}
+            Method: GET
+            ApiId: !Ref TuntleHttpApi
+        UpdateOrganization:
+          Type: HttpApi
+          Properties:
+            Path: /organizations/{orgId}
+            Method: PUT
+            ApiId: !Ref TuntleHttpApi
+        DeleteOrganization:
+          Type: HttpApi
+          Properties:
+            Path: /organizations/{orgId}
+            Method: DELETE
+            ApiId: !Ref TuntleHttpApi
+        OptionsOrganizations:
+          Type: HttpApi
+          Properties:
+            Path: /organizations
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+        OptionsOrganizationById:
+          Type: HttpApi
+          Properties:
+            Path: /organizations/{orgId}
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TuntleTable
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/functions/web-admin/organizations/handler.ts
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        Target: 'es2022'
+        Sourcemap: true
+        External:
+          - '@aws-sdk/*'
+
+  EmployeesFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: EmployeesFunctionLogGroup
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-EmployeesFunction'
+      LoggingConfig:
+        LogGroup: !Sub '/aws/lambda/${AWS::StackName}-EmployeesFunction'
+      CodeUri: ../backend
+      Handler: src/functions/org-admin/employees/handler.handler
+      Events:
+        ListEmployees:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/employees
+            Method: GET
+            ApiId: !Ref TuntleHttpApi
+        CreateEmployee:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/employees
+            Method: POST
+            ApiId: !Ref TuntleHttpApi
+        UpdateEmployee:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/employees/{employeeId}
+            Method: PUT
+            ApiId: !Ref TuntleHttpApi
+        DisableEmployee:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/employees/{employeeId}
+            Method: DELETE
+            ApiId: !Ref TuntleHttpApi
+        EnableEmployee:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/employees/{employeeId}
+            Method: PATCH
+            ApiId: !Ref TuntleHttpApi
+        OptionsEmployees:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/employees
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+        OptionsEmployeeById:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/employees/{employeeId}
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+      Environment:
+        Variables:
+          USER_POOL_ID: !Ref CognitoUserPoolId
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TuntleTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - cognito-idp:AdminCreateUser
+                - cognito-idp:AdminAddUserToGroup
+                - cognito-idp:AdminDisableUser
+                - cognito-idp:AdminEnableUser
+                - cognito-idp:AdminGetUser
+              Resource: !Sub 'arn:aws:cognito-idp:${AWS::Region}:${AWS::AccountId}:userpool/${CognitoUserPoolId}'
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/functions/org-admin/employees/handler.ts
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        Target: 'es2022'
+        Sourcemap: true
+        External:
+          - '@aws-sdk/*'
+
+  ManagerEmployeesFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: ManagerEmployeesFunctionLogGroup
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-ManagerEmployeesFunction'
+      LoggingConfig:
+        LogGroup: !Sub '/aws/lambda/${AWS::StackName}-ManagerEmployeesFunction'
+      CodeUri: ../backend
+      Handler: src/functions/manager/employees/handler.handler
+      Events:
+        ListManagerEmployees:
+          Type: HttpApi
+          Properties:
+            Path: /manager/employees
+            Method: GET
+            ApiId: !Ref TuntleHttpApi
+        CreateManagerEmployee:
+          Type: HttpApi
+          Properties:
+            Path: /manager/employees
+            Method: POST
+            ApiId: !Ref TuntleHttpApi
+        UpdateManagerEmployee:
+          Type: HttpApi
+          Properties:
+            Path: /manager/employees/{employeeId}
+            Method: PUT
+            ApiId: !Ref TuntleHttpApi
+        DisableManagerEmployee:
+          Type: HttpApi
+          Properties:
+            Path: /manager/employees/{employeeId}
+            Method: DELETE
+            ApiId: !Ref TuntleHttpApi
+        EnableManagerEmployee:
+          Type: HttpApi
+          Properties:
+            Path: /manager/employees/{employeeId}
+            Method: PATCH
+            ApiId: !Ref TuntleHttpApi
+        OptionsManagerEmployees:
+          Type: HttpApi
+          Properties:
+            Path: /manager/employees
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+        OptionsManagerEmployeeById:
+          Type: HttpApi
+          Properties:
+            Path: /manager/employees/{employeeId}
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+        GetManagerEmployeeAvailability:
+          Type: HttpApi
+          Properties:
+            Path: /manager/employees/{employeeId}/availability
+            Method: GET
+            ApiId: !Ref TuntleHttpApi
+        GetManagerEmployeeAvailabilityOverrides:
+          Type: HttpApi
+          Properties:
+            Path: /manager/employees/{employeeId}/availability/overrides
+            Method: GET
+            ApiId: !Ref TuntleHttpApi
+        OptionsManagerEmployeeAvailability:
+          Type: HttpApi
+          Properties:
+            Path: /manager/employees/{employeeId}/availability
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+        OptionsManagerEmployeeAvailabilityOverrides:
+          Type: HttpApi
+          Properties:
+            Path: /manager/employees/{employeeId}/availability/overrides
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+      Environment:
+        Variables:
+          USER_POOL_ID: !Ref CognitoUserPoolId
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TuntleTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - cognito-idp:AdminCreateUser
+                - cognito-idp:AdminAddUserToGroup
+                - cognito-idp:AdminDisableUser
+                - cognito-idp:AdminEnableUser
+                - cognito-idp:AdminGetUser
+              Resource: !Sub 'arn:aws:cognito-idp:${AWS::Region}:${AWS::AccountId}:userpool/${CognitoUserPoolId}'
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/functions/manager/employees/handler.ts
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        Target: 'es2022'
+        Sourcemap: true
+        External:
+          - '@aws-sdk/*'
+
+  ProfileFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: ProfileFunctionLogGroup
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-ProfileFunction'
+      LoggingConfig:
+        LogGroup: !Sub '/aws/lambda/${AWS::StackName}-ProfileFunction'
+      CodeUri: ../backend
+      Handler: src/functions/org-admin/profile/handler.handler
+      Events:
+        GetProfile:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/profile
+            Method: GET
+            ApiId: !Ref TuntleHttpApi
+        UpdateProfile:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/profile
+            Method: PUT
+            ApiId: !Ref TuntleHttpApi
+        OptionsProfile:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/profile
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+      Environment:
+        Variables:
+          USER_POOL_ID: !Ref CognitoUserPoolId
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TuntleTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - cognito-idp:AdminGetUser
+                - cognito-idp:AdminUpdateUserAttributes
+              Resource: !Sub 'arn:aws:cognito-idp:${AWS::Region}:${AWS::AccountId}:userpool/${CognitoUserPoolId}'
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/functions/org-admin/profile/handler.ts
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        Target: 'es2022'
+        Sourcemap: true
+        External:
+          - '@aws-sdk/*'
+
+  OrgAdminOrganizationFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-OrgAdminOrganizationFunction'
+      RetentionInDays: 1
+
+  OrgAdminOrganizationFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: OrgAdminOrganizationFunctionLogGroup
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-OrgAdminOrganizationFunction'
+      LoggingConfig:
+        LogGroup: !Sub '/aws/lambda/${AWS::StackName}-OrgAdminOrganizationFunction'
+      CodeUri: ../backend
+      Handler: src/functions/org-admin/organization/handler.handler
+      Events:
+        GetOrgAdminOrganization:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/organization
+            Method: GET
+            ApiId: !Ref TuntleHttpApi
+        UpdateOrgAdminOrganization:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/organization
+            Method: PUT
+            ApiId: !Ref TuntleHttpApi
+        OptionsOrgAdminOrganization:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/organization
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TuntleTable
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/functions/org-admin/organization/handler.ts
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        Target: 'es2022'
+        Sourcemap: true
+        External:
+          - '@aws-sdk/*'
+
+  ImpersonateFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-ImpersonateFunction'
+      RetentionInDays: 1
+
+  ImpersonateFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: ImpersonateFunctionLogGroup
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-ImpersonateFunction'
+      LoggingConfig:
+        LogGroup: !Sub '/aws/lambda/${AWS::StackName}-ImpersonateFunction'
+      CodeUri: ../backend
+      Handler: src/functions/web-admin/impersonate/handler.handler
+      Events:
+        ListImpersonateUsers:
+          Type: HttpApi
+          Properties:
+            Path: /web-admin/impersonate/users
+            Method: GET
+            ApiId: !Ref TuntleHttpApi
+        GetImpersonateContext:
+          Type: HttpApi
+          Properties:
+            Path: /web-admin/impersonate/{userId}/context
+            Method: GET
+            ApiId: !Ref TuntleHttpApi
+        OptionsImpersonateRoot:
+          Type: HttpApi
+          Properties:
+            Path: /web-admin/impersonate
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+        OptionsImpersonateById:
+          Type: HttpApi
+          Properties:
+            Path: /web-admin/impersonate/{userId}
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+        OptionsImpersonateUsers:
+          Type: HttpApi
+          Properties:
+            Path: /web-admin/impersonate/users
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+        OptionsImpersonateContext:
+          Type: HttpApi
+          Properties:
+            Path: /web-admin/impersonate/{userId}/context
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+        # Generic catch-all: every "{role}/..." route under impersonate is
+        # resolved in-process by route-registry.ts, so this single set of
+        # method-specific events (HttpApi requires one event per method) is
+        # the *only* registration a new real feature route ever needs on the
+        # impersonate side — no per-route entries above this point.
+        ProxyAllGet:
+          Type: HttpApi
+          Properties:
+            Path: /web-admin/impersonate/{userId}/{proxy+}
+            Method: GET
+            ApiId: !Ref TuntleHttpApi
+        ProxyAllPost:
+          Type: HttpApi
+          Properties:
+            Path: /web-admin/impersonate/{userId}/{proxy+}
+            Method: POST
+            ApiId: !Ref TuntleHttpApi
+        ProxyAllPut:
+          Type: HttpApi
+          Properties:
+            Path: /web-admin/impersonate/{userId}/{proxy+}
+            Method: PUT
+            ApiId: !Ref TuntleHttpApi
+        ProxyAllPatch:
+          Type: HttpApi
+          Properties:
+            Path: /web-admin/impersonate/{userId}/{proxy+}
+            Method: PATCH
+            ApiId: !Ref TuntleHttpApi
+        ProxyAllDelete:
+          Type: HttpApi
+          Properties:
+            Path: /web-admin/impersonate/{userId}/{proxy+}
+            Method: DELETE
+            ApiId: !Ref TuntleHttpApi
+        OptionsProxyAll:
+          Type: HttpApi
+          Properties:
+            Path: /web-admin/impersonate/{userId}/{proxy+}
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+      Environment:
+        Variables:
+          USER_POOL_ID: !Ref CognitoUserPoolId
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TuntleTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - cognito-idp:AdminGetUser
+                - cognito-idp:AdminListGroupsForUser
+              Resource: !Sub 'arn:aws:cognito-idp:${AWS::Region}:${AWS::AccountId}:userpool/${CognitoUserPoolId}'
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/functions/web-admin/impersonate/handler.ts
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        Target: 'es2022'
+        Sourcemap: true
+        External:
+          - '@aws-sdk/*'
+
+  WebAdminEmployeesFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: WebAdminEmployeesFunctionLogGroup
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-WebAdminEmployeesFunction'
+      LoggingConfig:
+        LogGroup: !Sub '/aws/lambda/${AWS::StackName}-WebAdminEmployeesFunction'
+      CodeUri: ../backend
+      Handler: src/functions/web-admin/employees/handler.handler
+      Events:
+        ListWebAdminEmployees:
+          Type: HttpApi
+          Properties:
+            Path: /web-admin/employees
+            Method: GET
+            ApiId: !Ref TuntleHttpApi
+        OptionsWebAdminEmployees:
+          Type: HttpApi
+          Properties:
+            Path: /web-admin/employees
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref TuntleTable
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/functions/web-admin/employees/handler.ts
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        Target: 'es2022'
+        Sourcemap: true
+        External:
+          - '@aws-sdk/*'
+
+  WebAdminProfileFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: WebAdminProfileFunctionLogGroup
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-WebAdminProfileFunction'
+      LoggingConfig:
+        LogGroup: !Sub '/aws/lambda/${AWS::StackName}-WebAdminProfileFunction'
+      CodeUri: ../backend
+      Handler: src/functions/web-admin/profile/handler.handler
+      Events:
+        GetWebAdminProfile:
+          Type: HttpApi
+          Properties:
+            Path: /web-admin/profile
+            Method: GET
+            ApiId: !Ref TuntleHttpApi
+        UpdateWebAdminProfile:
+          Type: HttpApi
+          Properties:
+            Path: /web-admin/profile
+            Method: PUT
+            ApiId: !Ref TuntleHttpApi
+        OptionsWebAdminProfile:
+          Type: HttpApi
+          Properties:
+            Path: /web-admin/profile
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+      Environment:
+        Variables:
+          USER_POOL_ID: !Ref CognitoUserPoolId
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TuntleTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - cognito-idp:AdminGetUser
+              Resource: !Sub 'arn:aws:cognito-idp:${AWS::Region}:${AWS::AccountId}:userpool/${CognitoUserPoolId}'
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/functions/web-admin/profile/handler.ts
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        Target: 'es2022'
+        Sourcemap: true
+        External:
+          - '@aws-sdk/*'
+
+  WebAdminGenerateDummyDataFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: WebAdminGenerateDummyDataFunctionLogGroup
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-WebAdminGenerateDummyDataFunction'
+      LoggingConfig:
+        LogGroup: !Sub '/aws/lambda/${AWS::StackName}-WebAdminGenerateDummyDataFunction'
+      CodeUri: ../backend
+      Handler: src/functions/web-admin/generate-dummy-data/handler.handler
+      Events:
+        PostWebAdminGenerateDummyData:
+          Type: HttpApi
+          Properties:
+            Path: /web-admin/generate-dummy-data
+            Method: POST
+            ApiId: !Ref TuntleHttpApi
+        OptionsWebAdminGenerateDummyData:
+          Type: HttpApi
+          Properties:
+            Path: /web-admin/generate-dummy-data
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TuntleTable
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/functions/web-admin/generate-dummy-data/handler.ts
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        Target: 'es2022'
+        Sourcemap: true
+        External:
+          - '@aws-sdk/*'
+
+  ManagerLocationsAssignFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-ManagerLocationsAssignFunction'
+      RetentionInDays: 1
+
+  ManagerLocationsAssignFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: ManagerLocationsAssignFunctionLogGroup
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-ManagerLocationsAssignFunction'
+      LoggingConfig:
+        LogGroup: !Sub '/aws/lambda/${AWS::StackName}-ManagerLocationsAssignFunction'
+      CodeUri: ../backend
+      Handler: src/functions/org-admin/manager-locations/handler.handler
+      Events:
+        ListManagerLocationAssignments:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/managers/{managerId}/locations
+            Method: GET
+            ApiId: !Ref TuntleHttpApi
+        AssignManagerLocation:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/managers/{managerId}/locations
+            Method: POST
+            ApiId: !Ref TuntleHttpApi
+        RemoveManagerLocation:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/managers/{managerId}/locations/{locationId}
+            Method: DELETE
+            ApiId: !Ref TuntleHttpApi
+        OptionsManagerLocationAssignments:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/managers/{managerId}/locations
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+        OptionsManagerLocationAssignmentById:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/managers/{managerId}/locations/{locationId}
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TuntleTable
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/functions/org-admin/manager-locations/handler.ts
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        Target: 'es2022'
+        Sourcemap: true
+        External:
+          - '@aws-sdk/*'
+
+  EmployeeLocationsFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-EmployeeLocationsAssignFunction'
+      RetentionInDays: 1
+
+  EmployeeLocationsAssignFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: EmployeeLocationsFunctionLogGroup
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-EmployeeLocationsAssignFunction'
+      LoggingConfig:
+        LogGroup: !Sub '/aws/lambda/${AWS::StackName}-EmployeeLocationsAssignFunction'
+      CodeUri: ../backend
+      Handler: src/functions/org-admin/employee-locations/handler.handler
+      Events:
+        ListEmployeeLocationAssignments:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/employees/{employeeId}/locations
+            Method: GET
+            ApiId: !Ref TuntleHttpApi
+        AssignEmployeeLocation:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/employees/{employeeId}/locations
+            Method: POST
+            ApiId: !Ref TuntleHttpApi
+        RemoveEmployeeLocation:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/employees/{employeeId}/locations/{locationId}
+            Method: DELETE
+            ApiId: !Ref TuntleHttpApi
+        OptionsEmployeeLocationAssignments:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/employees/{employeeId}/locations
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+        OptionsEmployeeLocationAssignmentById:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/employees/{employeeId}/locations/{locationId}
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TuntleTable
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/functions/org-admin/employee-locations/handler.ts
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        Target: 'es2022'
+        Sourcemap: true
+        External:
+          - '@aws-sdk/*'
+
+  EmployeeProfileFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-EmployeeProfileFunction'
+      RetentionInDays: 1
+
+  EmployeeProfileFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: EmployeeProfileFunctionLogGroup
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-EmployeeProfileFunction'
+      LoggingConfig:
+        LogGroup: !Sub '/aws/lambda/${AWS::StackName}-EmployeeProfileFunction'
+      CodeUri: ../backend
+      Handler: src/functions/employee/profile/handler.handler
+      Events:
+        GetEmployeeProfile:
+          Type: HttpApi
+          Properties:
+            Path: /employee/profile
+            Method: GET
+            ApiId: !Ref TuntleHttpApi
+        UpdateEmployeeProfile:
+          Type: HttpApi
+          Properties:
+            Path: /employee/profile
+            Method: PUT
+            ApiId: !Ref TuntleHttpApi
+        OptionsEmployeeProfile:
+          Type: HttpApi
+          Properties:
+            Path: /employee/profile
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+      Environment:
+        Variables:
+          USER_POOL_ID: !Ref CognitoUserPoolId
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TuntleTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - cognito-idp:AdminGetUser
+              Resource: !Sub 'arn:aws:cognito-idp:${AWS::Region}:${AWS::AccountId}:userpool/${CognitoUserPoolId}'
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/functions/employee/profile/handler.ts
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        Target: 'es2022'
+        Sourcemap: true
+        External:
+          - '@aws-sdk/*'
+
+  EmployeeAvailabilityFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-EmployeeAvailabilityFunction'
+      RetentionInDays: 1
+
+  EmployeeAvailabilityFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: EmployeeAvailabilityFunctionLogGroup
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-EmployeeAvailabilityFunction'
+      LoggingConfig:
+        LogGroup: !Sub '/aws/lambda/${AWS::StackName}-EmployeeAvailabilityFunction'
+      CodeUri: ../backend
+      Handler: src/functions/employee/availability/handler.handler
+      Events:
+        GetEmployeeAvailability:
+          Type: HttpApi
+          Properties:
+            Path: /employee/availability
+            Method: GET
+            ApiId: !Ref TuntleHttpApi
+        UpdateEmployeeAvailability:
+          Type: HttpApi
+          Properties:
+            Path: /employee/availability
+            Method: PUT
+            ApiId: !Ref TuntleHttpApi
+        OptionsEmployeeAvailability:
+          Type: HttpApi
+          Properties:
+            Path: /employee/availability
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TuntleTable
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/functions/employee/availability/handler.ts
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        Target: 'es2022'
+        Sourcemap: true
+        External:
+          - '@aws-sdk/*'
+
+  EmployeeAvailabilityOverridesFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-EmployeeAvailabilityOverridesFunction'
+      RetentionInDays: 1
+
+  EmployeeAvailabilityOverridesFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: EmployeeAvailabilityOverridesFunctionLogGroup
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-EmployeeAvailabilityOverridesFunction'
+      LoggingConfig:
+        LogGroup: !Sub '/aws/lambda/${AWS::StackName}-EmployeeAvailabilityOverridesFunction'
+      CodeUri: ../backend
+      Handler: src/functions/employee/availability-overrides/handler.handler
+      Events:
+        GetEmployeeAvailabilityOverrides:
+          Type: HttpApi
+          Properties:
+            Path: /employee/availability/overrides
+            Method: GET
+            ApiId: !Ref TuntleHttpApi
+        UpdateEmployeeAvailabilityOverrides:
+          Type: HttpApi
+          Properties:
+            Path: /employee/availability/overrides
+            Method: PUT
+            ApiId: !Ref TuntleHttpApi
+        OptionsEmployeeAvailabilityOverrides:
+          Type: HttpApi
+          Properties:
+            Path: /employee/availability/overrides
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TuntleTable
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/functions/employee/availability-overrides/handler.ts
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        Target: 'es2022'
+        Sourcemap: true
+        External:
+          - '@aws-sdk/*'
+
+  OrgAdminShiftsFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-OrgAdminShiftsFunction'
+      RetentionInDays: 1
+
+  OrgAdminShiftsFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: OrgAdminShiftsFunctionLogGroup
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-OrgAdminShiftsFunction'
+      LoggingConfig:
+        LogGroup: !Sub '/aws/lambda/${AWS::StackName}-OrgAdminShiftsFunction'
+      CodeUri: ../backend
+      Handler: src/functions/org-admin/shifts/handler.handler
+      Events:
+        ListOrgAdminShifts:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/shifts
+            Method: GET
+            ApiId: !Ref TuntleHttpApi
+        OptionsOrgAdminShifts:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/shifts
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TuntleTable
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/functions/org-admin/shifts/handler.ts
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        Target: 'es2022'
+        Sourcemap: true
+        External:
+          - '@aws-sdk/*'
+
+  EmployeeShiftsFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-EmployeeShiftsFunction'
+      RetentionInDays: 1
+
+  EmployeeShiftsFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: EmployeeShiftsFunctionLogGroup
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-EmployeeShiftsFunction'
+      LoggingConfig:
+        LogGroup: !Sub '/aws/lambda/${AWS::StackName}-EmployeeShiftsFunction'
+      CodeUri: ../backend
+      Handler: src/functions/employee/shifts/handler.handler
+      Events:
+        ListEmployeeShifts:
+          Type: HttpApi
+          Properties:
+            Path: /employee/shifts
+            Method: GET
+            ApiId: !Ref TuntleHttpApi
+        OptionsEmployeeShifts:
+          Type: HttpApi
+          Properties:
+            Path: /employee/shifts
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TuntleTable
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/functions/employee/shifts/handler.ts
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        Target: 'es2022'
+        Sourcemap: true
+        External:
+          - '@aws-sdk/*'
+
+  EmployeeAvailableShiftsFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-EmployeeAvailableShiftsFunction'
+      RetentionInDays: 1
+
+  EmployeeAvailableShiftsFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: EmployeeAvailableShiftsFunctionLogGroup
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-EmployeeAvailableShiftsFunction'
+      LoggingConfig:
+        LogGroup: !Sub '/aws/lambda/${AWS::StackName}-EmployeeAvailableShiftsFunction'
+      CodeUri: ../backend
+      Handler: src/functions/employee/available-shifts/handler.handler
+      Events:
+        ListEmployeeAvailableShifts:
+          Type: HttpApi
+          Properties:
+            Path: /employee/available-shifts
+            Method: GET
+            ApiId: !Ref TuntleHttpApi
+        OptionsEmployeeAvailableShifts:
+          Type: HttpApi
+          Properties:
+            Path: /employee/available-shifts
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TuntleTable
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/functions/employee/available-shifts/handler.ts
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        Target: 'es2022'
+        Sourcemap: true
+        External:
+          - '@aws-sdk/*'
+
+  NotificationsFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-NotificationsFunction'
+      RetentionInDays: 1
+
+  NotificationsFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: NotificationsFunctionLogGroup
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-NotificationsFunction'
+      LoggingConfig:
+        LogGroup: !Sub '/aws/lambda/${AWS::StackName}-NotificationsFunction'
+      CodeUri: ../backend
+      Handler: src/functions/shared/notifications/handler.handler
+      Events:
+        ListWebAdminNotifications:
+          Type: HttpApi
+          Properties:
+            Path: /web-admin/notifications
+            Method: GET
+            ApiId: !Ref TuntleHttpApi
+        MarkAllWebAdminNotificationsRead:
+          Type: HttpApi
+          Properties:
+            Path: /web-admin/notifications
+            Method: PATCH
+            ApiId: !Ref TuntleHttpApi
+        MarkOneWebAdminNotificationRead:
+          Type: HttpApi
+          Properties:
+            Path: /web-admin/notifications/{notificationId}
+            Method: PATCH
+            ApiId: !Ref TuntleHttpApi
+        OptionsWebAdminNotifications:
+          Type: HttpApi
+          Properties:
+            Path: /web-admin/notifications
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+        OptionsWebAdminNotificationById:
+          Type: HttpApi
+          Properties:
+            Path: /web-admin/notifications/{notificationId}
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+        ListOrgAdminNotifications:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/notifications
+            Method: GET
+            ApiId: !Ref TuntleHttpApi
+        MarkAllOrgAdminNotificationsRead:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/notifications
+            Method: PATCH
+            ApiId: !Ref TuntleHttpApi
+        MarkOneOrgAdminNotificationRead:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/notifications/{notificationId}
+            Method: PATCH
+            ApiId: !Ref TuntleHttpApi
+        OptionsOrgAdminNotifications:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/notifications
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+        OptionsOrgAdminNotificationById:
+          Type: HttpApi
+          Properties:
+            Path: /org-admin/notifications/{notificationId}
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+        ListManagerNotifications:
+          Type: HttpApi
+          Properties:
+            Path: /manager/notifications
+            Method: GET
+            ApiId: !Ref TuntleHttpApi
+        MarkAllManagerNotificationsRead:
+          Type: HttpApi
+          Properties:
+            Path: /manager/notifications
+            Method: PATCH
+            ApiId: !Ref TuntleHttpApi
+        MarkOneManagerNotificationRead:
+          Type: HttpApi
+          Properties:
+            Path: /manager/notifications/{notificationId}
+            Method: PATCH
+            ApiId: !Ref TuntleHttpApi
+        OptionsManagerNotifications:
+          Type: HttpApi
+          Properties:
+            Path: /manager/notifications
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+        OptionsManagerNotificationById:
+          Type: HttpApi
+          Properties:
+            Path: /manager/notifications/{notificationId}
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+        ListEmployeeNotifications:
+          Type: HttpApi
+          Properties:
+            Path: /employee/notifications
+            Method: GET
+            ApiId: !Ref TuntleHttpApi
+        MarkAllEmployeeNotificationsRead:
+          Type: HttpApi
+          Properties:
+            Path: /employee/notifications
+            Method: PATCH
+            ApiId: !Ref TuntleHttpApi
+        MarkOneEmployeeNotificationRead:
+          Type: HttpApi
+          Properties:
+            Path: /employee/notifications/{notificationId}
+            Method: PATCH
+            ApiId: !Ref TuntleHttpApi
+        OptionsEmployeeNotifications:
+          Type: HttpApi
+          Properties:
+            Path: /employee/notifications
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+        OptionsEmployeeNotificationById:
+          Type: HttpApi
+          Properties:
+            Path: /employee/notifications/{notificationId}
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TuntleTable
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/functions/shared/notifications/handler.ts
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        Target: 'es2022'
+        Sourcemap: true
+        External:
+          - '@aws-sdk/*'
+
+  EmployeeSwapShiftsFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-EmployeeSwapShiftsFunction'
+      RetentionInDays: 1
+
+  EmployeeSwapShiftsFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: EmployeeSwapShiftsFunctionLogGroup
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-EmployeeSwapShiftsFunction'
+      LoggingConfig:
+        LogGroup: !Sub '/aws/lambda/${AWS::StackName}-EmployeeSwapShiftsFunction'
+      CodeUri: ../backend
+      Handler: src/functions/employee/swap-shifts/handler.handler
+      Events:
+        ListEmployeeSwapShifts:
+          Type: HttpApi
+          Properties:
+            Path: /employee/swap-shifts
+            Method: GET
+            ApiId: !Ref TuntleHttpApi
+        PostEmployeeSwapShift:
+          Type: HttpApi
+          Properties:
+            Path: /employee/swap-shifts
+            Method: POST
+            ApiId: !Ref TuntleHttpApi
+        ClaimEmployeeSwapShift:
+          Type: HttpApi
+          Properties:
+            Path: /employee/swap-shifts/{swapId}/claim
+            Method: POST
+            ApiId: !Ref TuntleHttpApi
+        DeleteEmployeeSwapShift:
+          Type: HttpApi
+          Properties:
+            Path: /employee/swap-shifts/{swapId}
+            Method: DELETE
+            ApiId: !Ref TuntleHttpApi
+        OptionsEmployeeSwapShifts:
+          Type: HttpApi
+          Properties:
+            Path: /employee/swap-shifts
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+        OptionsEmployeeSwapShiftsProxy:
+          Type: HttpApi
+          Properties:
+            Path: /employee/swap-shifts/{proxy+}
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TuntleTable
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/functions/employee/swap-shifts/handler.ts
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        Target: 'es2022'
+        Sourcemap: true
+        External:
+          - '@aws-sdk/*'
+
+  HealthFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-HealthFunction'
+      RetentionInDays: 1
+
+  HealthFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: HealthFunctionLogGroup
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-HealthFunction'
+      LoggingConfig:
+        LogGroup: !Sub '/aws/lambda/${AWS::StackName}-HealthFunction'
+      CodeUri: ../backend
+      Handler: src/functions/shared/health/handler.handler
+      Events:
+        GetHealth:
+          Type: HttpApi
+          Properties:
+            Path: /health
+            Method: GET
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+        OptionsHealth:
+          Type: HttpApi
+          Properties:
+            Path: /health
+            Method: OPTIONS
+            ApiId: !Ref TuntleHttpApi
+            Auth:
+              Authorizer: NONE
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TuntleTable
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/functions/shared/health/handler.ts
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        Target: 'es2022'
+        Sourcemap: true
+        External:
+          - '@aws-sdk/*'
+
+Outputs:
+  ApiEndpoint:
+    Value: !Sub 'https://${TuntleHttpApi}.execute-api.${AWS::Region}.amazonaws.com'
+  OrganizationsEndpoint:
+    Value: !Sub 'https://${TuntleHttpApi}.execute-api.${AWS::Region}.amazonaws.com/organizations'
+  OrganizationsFunction:
+    Value: !GetAtt OrganizationsFunction.Arn
+  TuntleTable:
+    Value: !Ref TuntleTable
